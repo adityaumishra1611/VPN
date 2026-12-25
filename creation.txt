@@ -1,0 +1,108 @@
+CREATING THE VPN
+
+1. Package installation and workspace creation:
+
+Open Powershell as ADMIN
+-> Setting up the linux workspace
+   cmd : "wsl --install"
+
+Open the Ubuntu Terminal
+-> Update the Ubuntu
+   cmd : "sudo apt Update"
+   Enter the Credentials.
+-> Installation of WireGuard
+   cmd : "sudo apt install wireguard wireguard-tools -y"
+   This downloads the dependencies and requsists
+
+2. Creating Dedicated Directory:
+-> cmd : mkdir -p ~/wireguard-keys 
+         cd ~/wireguard-keys 
+         umask 077
+   mkdir will create a directory called wireguard-keys.
+   cd wil; make ypu enter the directory wireguard-keys.
+
+3. Installation of WireGuard,QR generator & iptables
+-> cmd : "sudo apt update && sudo apt install wireguard-tools iptables qrencode -y"
+   This command will install all the packages required for wireguard annd QR generation.
+
+4. Generating the cryptographic key:
+-> 1. Sample key generation:
+   cmd : wg genkey
+   This will generate Sample key.
+
+  2. Generate Server Keypair
+-> Server:
+    cmd: "wg genkey > server_private.key" 
+         "wg pubkey < server_private.key > server_public.key"
+
+   Client:
+    cmd: "wg genkey > client_private.key" 
+         "wg pubkey < client_private.key > client_public.key"
+
+  3. Verifying the Keys:
+   cmd : "ls -l"
+   -> This will Verify wheather 
+      the key have been generated.
+
+5. Display Keys as they are :
+-> cmd : echo "=== SERVER PRIVATE KEY ===" && cat server_private.key 
+         echo "=== SERVER PUBLIC KEY ===" && cat server_public.key 
+         echo "=== CLIENT PRIVATE KEY ===" && cat client_private.key 
+         echo "=== CLIENT PUBLIC KEY ===" && cat client_public.key   
+
+6.Outbound Network Interface :
+-> cmd: "ip route show default | awk '{print $5}' "
+
+7. Creating Server Config Fil : 
+-> cmd : "sudo nano /etc/wireguard/wg0.conf"
+   Config :
+
+   [Interface] 
+   Address = 10.0.0.1/24 
+   ListenPort = 51820 
+   PrivateKey = <enter server private key" 
+    
+   # NAT Masquerading Rules (Replace eth0 with your network interface)
+   PostUp = iptables -A FORWARD -i wg0 -j ACCEPT; iptables -t nat -A POSTROUTING -o eth0 -j MASQUERADE
+   PostDown = iptables -D FORWARD -i wg0 -j ACCEPT; iptables -t nat -D POSTROUTING -o eth0 -j MASQUERADE
+
+   [Peer] 
+   PublicKey = "enter client public key"
+   AllowedIPs = 10.0.0.2/32
+
+8. Strict Read/write Rules :
+-> cmd: "sudo chmod 600 /etc/wireguard/wg0.conf"
+   
+9. IPV4 packet forwarding :
+-> cmd: "sudo sysctl -w net.ipv4.ip_forward=1 
+        "echo "net.ipv4.ip_forward=1" | sudo tee -a /etc/sysctl.conf"
+
+10. Finding IP Address :
+-> cmd : Local Network IP: hostname -I | awk '{print $1}'
+
+11. Creation of CLient Config file:
+-> cmd: "nano ~/wireguard-keys/client.conf"
+   This Create a file for client Config
+   
+   Config :
+   [Interface] 
+   Address = 10.0.0.2/24 
+   PrivateKey = " enter client private key"
+   DNS = 1.1.1.1
+   
+   [Peer] 
+   PublicKey = "enter server public key"
+   Endpoint = "enter server ip>:51820
+   AllowedIPs = 0.0.0.0/0
+   PersistentKeepalive = 25
+
+12. Generating QR:
+-> cmd: "qrencode -t ansiutf8 &lt; ~/wireguard-keys/client.conf"
+
+13. Starting the WinGuard Server:
+-> cmd: "sudo wg-quick up wg0"
+   This Starts the server 
+
+14. Checking the Server Connections:
+-> cmd: "sudo wg show"
+
